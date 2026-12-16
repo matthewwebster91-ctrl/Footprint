@@ -1,0 +1,164 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footprint</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #080e18;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+header { padding: 20px; }
+h1 { margin: 0; letter-spacing: 4px; }
+p { color: #aab8ca; font-size: 14px; }
+#map { height: 65vh; width: 100%; }
+.controls { padding: 15px; }
+button {
+  background: #19bfa8;
+  color: #08121b;
+  border: none;
+  padding: 14px;
+  border-radius: 12px;
+  font-weight: bold;
+  margin: 4px;
+}
+.secondary {
+  background: #253346;
+  color: white;
+}
+#status { padding: 0 20px; }
+</style>
+</head>
+<body>
+<header>
+<h1>FOOTPRINT</h1>
+<p>Your world. Your journey. Your story.</p>
+</header>
+<div id="map"></div>
+<div class="controls">
+<button onclick="recordLocation()">Record my location</button>
+<button class="secondary" onclick="showDemo()">Demo map</button>
+<button class="secondary" onclick="showPersonal()">My map</button>
+<button class="secondary" onclick="shareApp()">Share app</button>
+</div>
+<p id="status">Explore the demonstration map.</p>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+const map = L.map('map').setView([54, -3], 5);
+
+L.tileLayer(
+  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    maxZoom: 19
+  }
+).addTo(map);
+
+const demo = [
+  [56.395, -3.43, 1],
+  [56.398, -3.435, 0.9],
+  [56.46, -2.97, 0.7],
+  [56.64, -2.89, 0.8],
+  [55.95, -3.19, 0.6],
+  [55.86, -4.25, 0.5],
+  [51.507, -0.128, 0.7],
+  [48.856, 2.352, 0.5],
+  [41.385, 2.173, 0.5],
+  [36.806, 10.181, 0.6],
+  [40.713, -74.006, 0.5]
+];
+
+let personal = [];
+try {
+  personal = JSON.parse(
+    localStorage.getItem('footprint') || '[]'
+  );
+} catch(e) {}
+
+const heat = L.heatLayer(demo, {
+  radius: 30,
+  blur: 22,
+  maxZoom: 12,
+  gradient: {
+    0.2: '#145cff',
+    0.4: '#00e5ff',
+    0.6: '#ffe600',
+    0.8: '#ff7800',
+    1.0: '#ff2222'
+  }
+}).addTo(map);
+
+function status(message) {
+  document.getElementById('status').textContent = message;
+}
+
+function showDemo() {
+  heat.setLatLngs(demo);
+  map.setView([54, -3], 5);
+  status('Demonstration map — sample locations only.');
+}
+
+function showPersonal() {
+  heat.setLatLngs(personal);
+  if (personal.length) {
+    map.fitBounds(personal.map(p => [p[0], p[1]]), {
+      padding: [40, 40],
+      maxZoom: 13
+    });
+  }
+  status('Your map: ' + personal.length + ' recorded locations.');
+}
+
+function recordLocation() {
+  if (!navigator.geolocation) {
+    status('Location is unavailable on this device.');
+    return;
+  }
+  status('Finding your location...');
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      personal.push([lat, lng, 0.6]);
+      try {
+        localStorage.setItem('footprint', JSON.stringify(personal));
+      } catch(e) {
+        status('Location recorded, but storage is unavailable.');
+        heat.setLatLngs(personal);
+        map.setView([lat, lng], 13);
+        return;
+      }
+      heat.setLatLngs(personal);
+      map.setView([lat, lng], 13);
+      status('Location saved! Total footprints: ' + personal.length);
+    },
+    () => status('Unable to access location. Check your permissions.'),
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+}
+
+async function shareApp() {
+  try {
+    if (navigator.share) {
+      await navigator.share({
+        title: 'Footprint',
+        text: 'Your world. Your journey. Your story.',
+        url: location.href
+      });
+    } else {
+      await navigator.clipboard.writeText(location.href);
+      status('App link copied.');
+    }
+  } catch(e) {}
+}
+</script>
+</body>
+</html>
